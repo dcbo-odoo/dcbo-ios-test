@@ -37,3 +37,6 @@ update `ODOO_URL` and `ODOO_DB`; the test user exists on that database only.
 - `run.sh <output dir> <pages file>`: boots the newest iPhone simulator, opens each page in Safari,
   waits for its report (or `$PAGE_TIMEOUT` s) and takes a screenshot
 - `server.py`: static server with `POST /log`; `proxy.py`: logged-in proxy to Odoo with `POST /__log`
+- `check.py`: fails the job when a page did not report, a PDF did not load or had pdf.js errors, the
+  preview header is not at the top, the edit buttons are hidden, or the server logged an exception
+  (the results are committed anyway)

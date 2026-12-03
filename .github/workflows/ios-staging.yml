@@ -8,7 +8,7 @@ name: iOS Safari on the Odoo staging database
 on:
   push:
     branches: [main]
-    paths: ["proxy.py", "probe.js", "run.sh", "results-cert.pem", "staging-documents.txt", ".github/workflows/ios-staging.yml"]
+    paths: ["proxy.py", "probe.js", "run.sh", "check.py", "results-cert.pem", "staging-documents.txt", ".github/workflows/ios-staging.yml"]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,9 @@ jobs:
           mkdir -p "$OUT"
           cp "$RUNNER_TEMP/pick.txt" "$RUNNER_TEMP/pages.txt" "$OUT/"
           ./run.sh "$OUT" "$RUNNER_TEMP/pages.txt" 2>&1 | tee "$OUT/run.log"
+
+      - name: Check the results
+        run: python3 check.py "$RUNNER_TEMP/staging" "$RUNNER_TEMP/pages.txt"
 
       - name: Commit the encrypted results
         if: always()

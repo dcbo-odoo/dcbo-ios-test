@@ -28,6 +28,9 @@ jobs:
           { sw_vers; xcodebuild -version; xcrun simctl list runtimes; } > "$OUT/host.txt" 2>&1
           ./run.sh "$OUT" pages.txt 2>&1 | tee "$OUT/run.log"
 
+      - name: Check the results
+        run: python3 check.py results/latest pages.txt
+
       - name: Commit the results
         if: always()
         run: |

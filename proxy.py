@@ -146,6 +146,19 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         return False
 
     def _forward(self):
+        try:
+            self._forward_request()
+        except (BrokenPipeError, ConnectionResetError):
+            # Safari dropped the request (pdf.js cancels its full download once it reads by ranges)
+            self.close_connection = True
+        except (OSError, http.client.HTTPException) as e:
+            print(f"Odoo did not answer {self.command} (path hidden): {type(e).__name__}", file=sys.stderr)
+            try:
+                self.send_error(502)
+            except OSError:
+                pass
+
+    def _forward_request(self):
         if self._local():
             return
         length = int(self.headers.get("Content-Length", 0) or 0)

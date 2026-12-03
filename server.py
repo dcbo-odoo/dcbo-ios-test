@@ -10,6 +10,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
                       ".js": "text/javascript", ".mjs": "text/javascript", ".ftl": "text/plain"}
 
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # Safari dropped the request (pdf.js cancels its full download once it reads by ranges)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()

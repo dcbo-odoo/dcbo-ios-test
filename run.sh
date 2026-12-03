@@ -43,9 +43,16 @@ xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl ui "$UDID" appearance light || true
 
-# First Safari start is slow: warm it up
-xcrun simctl openurl "$UDID" "http://localhost:$PORT$WARMUP"
-sleep 30
+# The first Safari start is slow, and openurl then times out: start Safari on its own first,
+# then open the warm-up page (retried, it only has to show up once)
+xcrun simctl launch "$UDID" com.apple.mobilesafari > /dev/null
+sleep 20
+for attempt in 1 2 3; do
+  xcrun simctl openurl "$UDID" "http://localhost:$PORT$WARMUP" 2> "$OUT/openurl-warmup.err" && break
+  echo "warm-up: openurl timed out (attempt $attempt)"
+  sleep 10
+done
+sleep 15
 xcrun simctl io "$UDID" screenshot "$OUT/00-warmup.png" > /dev/null 2>&1
 
 i=1
@@ -54,8 +61,9 @@ while read -r label path; do
   name=$(printf '%02d-%s' $i "$(echo "$label" | tr -c 'A-Za-z0-9.=-' '_')")
   for attempt in 1 2 3; do
     before=$(wc -l < "$LOG")
-    xcrun simctl openurl "$UDID" "http://localhost:$PORT$path" > /dev/null 2>&1 \
-      || echo "$label: openurl reported an error (attempt $attempt)"
+    # openurl can time out although Safari opens the page: the page's report decides
+    xcrun simctl openurl "$UDID" "http://localhost:$PORT$path" > /dev/null 2>> "$OUT/openurl.err" \
+      || echo "$label: openurl timed out, waiting for the page's report (attempt $attempt)"
     for _ in $(seq 1 "$PAGE_TIMEOUT"); do
       [ "$(wc -l < "$LOG")" -gt "$before" ] && break 2
       sleep 1
