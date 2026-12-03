@@ -1,0 +1,12 @@
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=60):
+Simulator device failed to open http://localhost:8000/pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf.
+Operation timed out
+Underlying error (domain=NSPOSIXErrorDomain, code=60):
+	The operation couldn’t be completed. Operation timed out
+	Operation timed out
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=60):
+Simulator device failed to open http://localhost:8000/replica.html?v=1&n=2.
+Operation timed out
+Underlying error (domain=NSPOSIXErrorDomain, code=60):
+	The operation couldn’t be completed. Operation timed out
+	Operation timed out

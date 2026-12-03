@@ -1,3 +1,5 @@
 runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5 device=com.apple.CoreSimulator.SimDeviceType.iPhone-17
+v1-n2: openurl did not confirm, waiting for the page's report (attempt 1)
+v1-n2: no report within 60 s (attempt 1)
 v1-n2: 01-v1-n2_.png
 v1-n40: 02-v1-n40_.png
