@@ -3,7 +3,7 @@ name: iOS Safari screenshots
 on:
   push:
     branches: [main]
-    paths-ignore: ["results/**", "proxy.py", "probe.js", "results-cert.pem", "staging-documents.txt", "decrypt.sh", ".gitignore", ".github/workflows/ios-staging.yml"]
+    paths-ignore: ["results/**", "proxy.py", "probe.js", "results-cert.pem", "staging-documents.txt", "decrypt.sh", ".gitignore", ".github/workflows/ios-staging.yml", ".github/workflows/ios-probe.yml"]
   workflow_dispatch:
 
 permissions:

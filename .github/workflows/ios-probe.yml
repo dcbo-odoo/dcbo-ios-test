@@ -1,0 +1,51 @@
+name: Which iOS versions can the macOS runner simulate
+
+# Lists the installed Xcode versions and iOS simulator runtimes, and tries to download the newest
+# iOS simulator runtime with the newest Xcode. Results in results/probe/ (no screenshots).
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-probe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installed Xcode versions and simulator runtimes
+        run: |
+          OUT="$RUNNER_TEMP/probe"; mkdir -p "$OUT"
+          {
+            sw_vers
+            echo "== default: $(xcode-select -p)"
+            for x in /Applications/Xcode*.app; do
+              echo "== $x: $(DEVELOPER_DIR="$x/Contents/Developer" xcodebuild -version 2>&1 | tr '\n' ' ')"
+              DEVELOPER_DIR="$x/Contents/Developer" xcodebuild -showsdks 2>&1 | grep -i "iphonesimulator" || true
+            done
+            echo "== runtimes"
+            xcrun simctl list runtimes
+          } 2>&1 | tee "$OUT/installed.txt"
+
+      - name: Try to download the newest iOS simulator runtime
+        run: |
+          OUT="$RUNNER_TEMP/probe"
+          NEWEST=$(ls -d /Applications/Xcode*.app | while read -r x; do
+            v=$(DEVELOPER_DIR="$x/Contents/Developer" xcodebuild -version 2>/dev/null | head -1 | awk '{print $2}')
+            echo "$v $x"; done | sort -V | tail -1 | cut -d' ' -f2-)
+          echo "newest Xcode: $NEWEST" | tee "$OUT/download.txt"
+          start=$(date +%s)
+          DEVELOPER_DIR="$NEWEST/Contents/Developer" xcodebuild -downloadPlatform iOS 2>&1 | tail -20 | tee -a "$OUT/download.txt" || true
+          echo "download took $(( $(date +%s) - start )) s" | tee -a "$OUT/download.txt"
+          DEVELOPER_DIR="$NEWEST/Contents/Developer" xcrun simctl list runtimes 2>&1 | tee -a "$OUT/download.txt"
+
+      - name: Commit the results
+        if: always()
+        run: |
+          cp commit-results.sh "$RUNNER_TEMP/" && "$RUNNER_TEMP/commit-results.sh" "$RUNNER_TEMP/probe" results/probe "Probe results for ${GITHUB_SHA::7} [skip ci]"
