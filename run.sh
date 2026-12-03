@@ -16,8 +16,9 @@ import json, re, sys
 rts = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
 rt = max(rts, key=lambda r: [int(x) for x in r["version"].split(".")])
 phones = [d for d in rt["supportedDeviceTypes"] if d["productFamily"] == "iPhone" and d["name"].startswith("iPhone")]
-plain = [d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])] or phones
-print(rt["identifier"], plain[-1]["identifier"])
+plain = [d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])]
+newest = max(plain, key=lambda d: int(d["name"].split()[1])) if plain else phones[-1]
+print(rt["identifier"], newest["identifier"])
 ')
 echo "runtime=$RUNTIME device=$DEVICE" | tee "$OUT/device.txt"
 UDID=$(xcrun simctl create ios-test "$DEVICE" "$RUNTIME")
@@ -33,7 +34,12 @@ xcrun simctl io "$UDID" screenshot "$OUT/00-pdfjs-standalone.png"
 i=1
 for page in "$@"; do
   name=$(printf '%02d-%s' $i "$(echo "$page" | tr -c 'A-Za-z0-9.=-' '_')")
-  xcrun simctl openurl "$UDID" "http://localhost:$PORT/$page"
+  # Safari sometimes does not answer in time: retry
+  for attempt in 1 2 3; do
+    xcrun simctl openurl "$UDID" "http://localhost:$PORT/$page" && break
+    echo "openurl failed for $page (attempt $attempt)"
+    sleep 10
+  done
   sleep 15
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
   i=$((i + 1))
