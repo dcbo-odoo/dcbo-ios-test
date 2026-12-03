@@ -16,7 +16,7 @@ import json, sys
 rts = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
 rt = max(rts, key=lambda r: [int(x) for x in r["version"].split(".")])
 phones = [d for d in rt["supportedDeviceTypes"] if d["productFamily"] == "iPhone" and d["name"].startswith("iPhone")]
-plain = [d for d in phones if not any(w in d["name"] for w in ("Pro", "Plus", "Max", "mini", "SE", "Air", "e"))] or phones
+plain = [d for d in phones if not set(d["name"].split()[2:]) & {"Pro", "Plus", "Max", "mini", "SE", "Air", "e"}] or phones
 print(rt["identifier"], plain[-1]["identifier"])
 ')
 echo "runtime=$RUNTIME device=$DEVICE" | tee "$OUT/device.txt"
