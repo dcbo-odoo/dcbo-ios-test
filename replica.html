@@ -8,6 +8,7 @@ stacking is copied from Odoo. ?v= selects the variant of the full-screen CSS:
   2  v0 + ancestors overflow visible + top bar / control panel hidden
   3  v0 + the preview wrapper moved to <body> while in full screen
   core  no full screen (standard Odoo preview inside the list area)
+?n= number of documents in the list (default 40, more than fit on the screen)
 -->
 <html>
 <head>
@@ -117,11 +118,14 @@ body.v3.o_wc_pdf_fullscreen :is(.o_main_navbar,.o_control_panel){visibility:hidd
 </template>
 
 <script>
-const variant = new URLSearchParams(location.search).get("v") || "0";
-document.getElementById("variant").textContent = "v=" + variant;
+const params = new URLSearchParams(location.search);
+const variant = params.get("v") || "0";
+// n: number of documents in the list (default 40: more than fit on the screen, so the list scrolls)
+const nRecords = Number(params.get("n") || 40);
+document.getElementById("variant").textContent = "v=" + variant + " n=" + nRecords;
 document.body.classList.add("v" + variant);
 const renderer = document.getElementById("renderer");
-for (let i = 1; i <= 40; i++) {
+for (let i = 1; i <= nRecords; i++) {
     const rec = document.createElement("div");
     rec.className = "o_kanban_record";
     rec.textContent = "document " + i + ".pdf";
@@ -169,7 +173,7 @@ async function report() {
         hits[y] = describe(document.elementFromPoint(window.innerWidth / 2, y));
     }
     const data = {
-        page: location.pathname.slice(1) + location.search, variant, ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
+        page: location.pathname.slice(1) + location.search, variant, nRecords, ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
         rects: { wrapper: rect("#wrapper"), fullscreen: rect("#fv-root"), header: rect(".o-FileViewer-header"),
                  iframe: rect("#pdf"), renderer: rect("#renderer"), navbar: rect(".o_main_navbar") },
         elementFromPoint: hits, pdf,

@@ -1,5 +1,4 @@
-replica.html?v=core
-replica.html?v=0
-replica.html?v=1
-replica.html?v=2
-replica.html?v=3
+replica.html?v=0&n=2
+replica.html?v=0&n=40
+replica.html?v=1&n=2
+replica.html?v=1&n=40
