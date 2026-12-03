@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+Replica of the Odoo 18 Documents kanban view on a phone (< 768px) with the PDF preview open in
+full screen (dcbo_walbers_customization). Only the CSS that decides layout, scrolling and
+stacking is copied from Odoo. ?v= selects the variant of the full-screen CSS:
+  0  18.0.0.7.0 / 7.1: fixed preview + z-index lift on its wrapper (the bug)
+  1  18.0.0.7.2 draft: v0 + ancestors overflow hidden + top bar / control panel hidden
+  2  v0 + ancestors overflow visible + top bar / control panel hidden
+  3  v0 + the preview wrapper moved to <body> while in full screen
+  core  no full screen (standard Odoo preview inside the list area)
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odoo Documents PDF preview replica</title>
+<style>
+/* Bootstrap utilities used by the Odoo templates */
+.d-flex{display:flex!important}.position-absolute{position:absolute!important}
+.position-relative{position:relative!important}.w-100{width:100%!important}.h-100{height:100%!important}
+.w-75{width:75%!important}.start-0{left:0!important}.top-0{top:0!important}.bottom-0{bottom:0!important}
+.end-0{right:0!important}.justify-content-center{justify-content:center!important}
+.align-items-center{align-items:center!important}.flex-column{flex-direction:column!important}
+.overflow-hidden{overflow:hidden!important}.border-0{border:0!important}.px-3{padding:0 1rem!important}
+.flex-grow-1{flex-grow:1!important}.ms-4{margin-left:1.5rem!important}
+
+/* web/static/src/webclient/webclient_layout.scss (screen, < md) */
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,system-ui,sans-serif;font-size:14px}
+.o_web_client{height:100%;display:flex;flex-flow:column nowrap;overflow:hidden}
+.o_main_navbar{flex:0 0 auto;height:46px;background:#714B67;color:#fff;display:flex;align-items:center;padding:0 12px;font-size:18px}
+.o_action_manager{flex:1 1 auto;height:100%;overflow:hidden}
+.o_action_manager>.o_action{height:100%;display:flex;flex-flow:column nowrap;overflow:hidden}
+.o_action_manager>.o_action>.o_control_panel{flex:0 0 auto}
+.o_action_manager>.o_action .o_content{overflow:auto;height:100%}
+.o_action_manager>.o_action:not(.o_action_delegate_scroll){overflow:auto}
+.o_action_manager>.o_action:not(.o_action_delegate_scroll) .o_content{overflow:initial}
+.o_content{flex:1 1 auto;position:relative}
+/* search/control_panel/control_panel.scss (< md) */
+.o_control_panel{background:#fff;border-bottom:1px solid #ddd;padding:8px 12px}
+.o_control_panel.o_mobile_sticky{position:sticky;top:0;z-index:10}
+.o_control_panel .btn{display:inline-block;padding:8px 14px;margin:4px;background:#e9ecef;border-radius:6px}
+.o_control_panel .btn-primary{background:#714B67;color:#fff}
+/* search/search_panel/search_panel.scss (< md) */
+.o_component_with_search_panel{display:flex;flex-direction:column;align-items:initial}
+.o_component_with_search_panel .o_renderer{flex:1 1 100%;max-height:100%;position:relative;height:100%;overflow:visible}
+/* documents/static/src/scss/documents_kanban_view.scss */
+.o_documents_kanban_view .o_content .o_kanban_renderer{overflow:auto;height:100%;width:100%}
+.o_kanban_renderer{flex-wrap:wrap;align-content:flex-start}
+.o_kanban_record{width:calc(50% - 16px);margin:8px;height:120px;background:#f3f3f3;border:1px solid #ccc;border-radius:4px;display:flex;align-items:center;justify-content:center}
+/* web/static/src/core/file_viewer/file_viewer.scss */
+.o-FileViewer{z-index:-1;outline:none}
+.o-FileViewer-header{color:#fff;background-color:#343a40;height:46px;align-items:center}
+.o-FileViewer-headerButton{display:flex;align-items:center;height:100%}
+.o-FileViewer-main{z-index:-1;padding:51.75px 0}
+.o-FileViewer-view{background-color:#000;box-shadow:0 0 40px #000;outline:none}
+
+/* dcbo_walbers_customization document_file_viewer.scss, 18.0.0.7.0 (all variants but core) */
+.o_wc_fullscreen{position:fixed!important;inset:0;background-color:#343a40}
+.o_wc_fullscreen .o-FileViewer-main{padding-bottom:0!important}
+.o_wc_fullscreen iframe.o-FileViewer-view{width:100%!important}
+div:has(> .o_wc_fullscreen){z-index:1030!important}
+
+/* v1: 18.0.0.7.2 draft */
+body.v1.o_wc_pdf_fullscreen .o_action_manager,
+body.v1.o_wc_pdf_fullscreen .o_action_manager :has(.o_wc_fullscreen){overflow:hidden!important}
+/* v2: overflow visible */
+body.v2.o_wc_pdf_fullscreen .o_action_manager,
+body.v2.o_wc_pdf_fullscreen .o_action_manager :has(.o_wc_fullscreen){overflow:visible!important}
+body.v1.o_wc_pdf_fullscreen :is(.o_main_navbar,.o_control_panel),
+body.v2.o_wc_pdf_fullscreen :is(.o_main_navbar,.o_control_panel),
+body.v3.o_wc_pdf_fullscreen :is(.o_main_navbar,.o_control_panel){visibility:hidden!important}
+
+#variant{position:fixed;right:4px;bottom:4px;z-index:2000;background:#ff0;color:#000;font:bold 12px monospace;padding:2px 4px}
+</style>
+</head>
+<body>
+<div class="o_web_client">
+  <nav class="o_main_navbar">☰ Documenten (navbar)</nav>
+  <div class="o_action_manager">
+    <div class="o_action o_view_controller o_kanban_view o_documents_kanban_view">
+      <div class="o_control_panel o_mobile_sticky">
+        <div><span class="btn btn-primary">Nieuw</span><span class="btn">⚙</span><span class="btn">‹ ›</span></div>
+        <div><span class="btn">Actie</span><span class="btn">Delen</span><span class="btn">Downloaden</span></div>
+      </div>
+      <div class="o_content o_documents_content o_documents_kanban overflow-hidden o_component_with_search_panel">
+        <div id="renderer" class="o_kanban_renderer o_renderer d-flex o_kanban_ungrouped o_documents_view o_renderer_with_search_panel position-relative">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="variant"></div>
+
+<template id="preview">
+  <!-- documents.DocumentsFileViewer -->
+  <div id="wrapper" class="position-absolute w-100 h-100 start-0 d-flex justify-content-center align-items-center"
+       style="top: 0px !important; left: 0px !important; z-index: 990; background-color: rgba(0, 0, 0, 0.7);">
+    <!-- web.FileViewer (documents.FileViewer + dcbo_walbers_customization) -->
+    <div id="fv-root" class="d-flex justify-content-center">
+      <div class="o-FileViewer flex-column align-items-center d-flex w-100 h-100" tabindex="0">
+        <div class="o-FileViewer-header position-absolute top-0 d-flex w-100">
+          <div class="d-flex align-items-center ms-4">PREVIEW HEADER  opmeting.pdf</div>
+          <div class="flex-grow-1"></div>
+          <div class="o-FileViewer-headerButton px-3">💾</div>
+          <div class="o-FileViewer-headerButton px-3">⬇</div>
+          <div class="o-FileViewer-headerButton px-3">⤡</div>
+          <div class="o-FileViewer-headerButton px-3">✕</div>
+        </div>
+        <div class="o-FileViewer-main position-absolute top-0 bottom-0 start-0 end-0 align-items-center justify-content-center d-flex">
+          <iframe id="pdf" class="o-FileViewer-view w-75 h-100 border-0 w-100"
+                  src="pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf#pagemode=none"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+const variant = new URLSearchParams(location.search).get("v") || "0";
+document.getElementById("variant").textContent = "v=" + variant;
+document.body.classList.add("v" + variant);
+const renderer = document.getElementById("renderer");
+for (let i = 1; i <= 40; i++) {
+    const rec = document.createElement("div");
+    rec.className = "o_kanban_record";
+    rec.textContent = "document " + i + ".pdf";
+    renderer.appendChild(rec);
+}
+// Documents renders the preview inside the list (renderer) when a PDF is clicked
+renderer.appendChild(document.getElementById("preview").content.cloneNode(true));
+const wrapper = document.getElementById("wrapper");
+if (variant !== "core") {
+    document.getElementById("fv-root").classList.add("o_wc_fullscreen");
+    document.body.classList.add("o_wc_pdf_fullscreen");
+}
+if (variant === "3") {
+    document.body.appendChild(wrapper);
+}
+
+function describe(el) {
+    if (!el) return null;
+    return el.id ? "#" + el.id : (el.tagName.toLowerCase() + "." + [...el.classList].join("."));
+}
+function rect(sel) {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+}
+async function report() {
+    const iframe = document.getElementById("pdf");
+    let pdf = {};
+    try {
+        const w = iframe.contentWindow, d = iframe.contentDocument;
+        pdf = {
+            app: Boolean(w.PDFViewerApplication),
+            pages: w.PDFViewerApplication?.pagesCount ?? null,
+            abortSignalAny: typeof w.AbortSignal?.any,
+            editorButtonsHidden: d.getElementById("editorModeButtons")?.classList.contains("hidden") ?? null,
+            editorInkDisabled: d.getElementById("editorInkButton")?.disabled ?? null,
+            toolbarRect: (() => { const r = d.getElementById("toolbarContainer")?.getBoundingClientRect(); return r && [Math.round(r.top), Math.round(r.height)]; })(),
+        };
+    } catch (e) {
+        pdf = { error: String(e) };
+    }
+    const hits = {};
+    for (const y of [10, 30, 60, 100, 140, 200, 400]) {
+        hits[y] = describe(document.elementFromPoint(window.innerWidth / 2, y));
+    }
+    const data = {
+        variant, ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
+        rects: { wrapper: rect("#wrapper"), fullscreen: rect("#fv-root"), header: rect(".o-FileViewer-header"),
+                 iframe: rect("#pdf"), renderer: rect("#renderer"), navbar: rect(".o_main_navbar") },
+        elementFromPoint: hits, pdf,
+    };
+    await fetch("/log", { method: "POST", body: JSON.stringify(data) });
+}
+window.addEventListener("load", () => setTimeout(report, 6000));
+</script>
+</body>
+</html>

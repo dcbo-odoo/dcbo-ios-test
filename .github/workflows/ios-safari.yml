@@ -1,0 +1,39 @@
+name: iOS Safari screenshots
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["results/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-safari
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Screenshots in Safari on an iPhone simulator
+        run: |
+          OUT=results/latest
+          rm -rf "$OUT"
+          mkdir -p "$OUT"
+          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; } > "$OUT/host.txt" 2>&1
+          ./run.sh "$OUT" $(cat pages.txt) 2>&1 | tee "$OUT/run.log"
+
+      - name: Commit the results
+        if: always()
+        run: |
+          echo "${GITHUB_SHA}" > results/latest/commit.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Results for ${GITHUB_SHA::7} [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
