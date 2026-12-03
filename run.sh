@@ -12,11 +12,11 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 
 # Newest iOS runtime and the newest plain iPhone it supports
 read -r RUNTIME DEVICE < <(xcrun simctl list -j runtimes | python3 -c '
-import json, sys
+import json, re, sys
 rts = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
 rt = max(rts, key=lambda r: [int(x) for x in r["version"].split(".")])
 phones = [d for d in rt["supportedDeviceTypes"] if d["productFamily"] == "iPhone" and d["name"].startswith("iPhone")]
-plain = [d for d in phones if not set(d["name"].split()[2:]) & {"Pro", "Plus", "Max", "mini", "SE", "Air", "e"}] or phones
+plain = [d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])] or phones
 print(rt["identifier"], plain[-1]["identifier"])
 ')
 echo "runtime=$RUNTIME device=$DEVICE" | tee "$OUT/device.txt"
