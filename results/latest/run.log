@@ -1,3 +1,9 @@
 runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5 device=com.apple.CoreSimulator.SimDeviceType.iPhone-17
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=60):
+Simulator device failed to open http://localhost:8000/pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf.
+Operation timed out
+Underlying error (domain=NSPOSIXErrorDomain, code=60):
+	The operation couldn’t be completed. Operation timed out
+	Operation timed out
 v1-n2: 01-v1-n2_.png
 v1-n40: 02-v1-n40_.png
