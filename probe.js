@@ -1,10 +1,27 @@
-// Added to Odoo pages by proxy.py: once the Documents PDF preview has loaded (or after 60 s),
+// Added to Odoo pages by proxy.py: once the Documents PDF preview has loaded (or after 120 s),
 // POST what is on the screen to /__log.
 (function () {
     if (window.top !== window) {
         return;
     }
     const start = Date.now();
+    const LIMIT = 120000;
+    // Errors and warnings of pdf.js in the preview iframe (hooked as soon as the iframe exists)
+    const pdfErrors = [];
+    let hooked = null;
+    function hookIframe() {
+        const w = document.querySelector(".o-FileViewer iframe")?.contentWindow;
+        if (!w || w === hooked) return;
+        try {
+            for (const level of ["error", "warn"]) {
+                const orig = w.console[level].bind(w.console);
+                w.console[level] = (...args) => { pdfErrors.push(level + ": " + args.map(String).join(" ").slice(0, 300)); orig(...args); };
+            }
+            w.addEventListener("error", (e) => pdfErrors.push("error event: " + e.message));
+            w.addEventListener("unhandledrejection", (e) => pdfErrors.push("rejection: " + String(e.reason).slice(0, 300)));
+            hooked = w;
+        } catch {}
+    }
 
     function describe(el) {
         if (!el) return null;
@@ -33,6 +50,9 @@
                 app: Boolean(w?.PDFViewerApplication),
                 pages: w?.PDFViewerApplication?.pagesCount ?? null,
                 abortSignalAny: typeof w?.AbortSignal?.any,
+                loadingPercent: w?.PDFViewerApplication?.loadingBar?.percent ?? null,
+                documentLoaded: Boolean(w?.PDFViewerApplication?.pdfDocument),
+                errors: pdfErrors.slice(0, 10),
                 editorButtonsHidden: d?.getElementById("editorModeButtons")?.classList.contains("hidden") ?? null,
                 toolbarRect: (() => { const r = d?.getElementById("toolbarContainer")?.getBoundingClientRect(); return r && [Math.round(r.top), Math.round(r.height)]; })(),
             };
@@ -59,9 +79,10 @@
         fetch("/__log", { method: "POST", body: JSON.stringify(data) });
     }
     function tick() {
+        hookIframe();
         if (pdfApp()?.pagesCount) {
             setTimeout(() => report(false), 4000);
-        } else if (Date.now() - start > 60000) {
+        } else if (Date.now() - start > LIMIT) {
             report(true);
         } else {
             setTimeout(tick, 1000);

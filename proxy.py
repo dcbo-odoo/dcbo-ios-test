@@ -6,7 +6,7 @@
 Settings come from the environment (GitHub Actions secrets): ODOO_URL, ODOO_DB, ODOO_LOGIN,
 ODOO_PASSWORD. The proxy logs in once and sends that session with every request, so Safari never
 needs to log in; Safari never gets the session cookie itself. Odoo pages get probe.js added: it
-POSTs what it measured to /__log once the PDF preview has loaded (or after 60 s).
+POSTs what it measured to /__log once the PDF preview has loaded (or after 120 s).
 """
 import http.client
 import http.server
@@ -66,10 +66,14 @@ def rpc(model, method, args, kwargs=None):
 
 
 def pick():
-    """A PDF in the folder with the most documents (the list scrolls) and one in a small folder."""
+    """A PDF in the folder with the most documents (the list scrolls) and one in a small folder.
+
+    Only PDFs with content of at most 2 MB: some documents have an empty file, and a big one would
+    still be loading when the screenshot is taken."""
     docs = rpc("documents.document", "search_read",
-               [[["type", "=", "binary"], ["mimetype", "=", "application/pdf"], ["folder_id", "!=", False]]],
-               {"fields": ["folder_id", "access_token"], "limit": 2000})
+               [[["type", "=", "binary"], ["mimetype", "=", "application/pdf"], ["folder_id", "!=", False],
+                 ["file_size", ">", 0], ["file_size", "<=", 2_000_000]]],
+               {"fields": ["folder_id", "access_token", "file_size"], "limit": 2000, "order": "id desc"})
     by_folder = {}
     for doc in docs:
         by_folder.setdefault(doc["folder_id"][0], []).append(doc)
@@ -77,9 +81,19 @@ def pick():
               for folder in by_folder}
     big = max(counts, key=counts.get)
     small = min(counts, key=counts.get)
+    big_pdf = rpc("documents.document", "search_read",
+                  [[["type", "=", "binary"], ["mimetype", "=", "application/pdf"], ["folder_id", "!=", False],
+                    ["file_size", ">", 2_000_000], ["file_size", "<=", 4_000_000]]],
+                  {"fields": ["id", "access_token", "file_size"], "limit": 1, "order": "file_size desc"})
+    if big_pdf:
+        doc = big_pdf[0]
+        print(f"staging-big-pdf /odoo/documents/{doc['access_token']}")
+        print(f"staging-big-pdf: document {doc['id']}, {doc['file_size']} bytes", file=sys.stderr)
     for label, folder in (("staging-large-folder", big), ("staging-small-folder", small)):
         print(f"{label} /odoo/documents/{by_folder[folder][0]['access_token']}")
-        print(f"{label} documents in folder: {counts[folder]}", file=sys.stderr)
+        doc = by_folder[folder][0]
+        print(f"{label}: document {doc['id']}, {doc['file_size']} bytes, {counts[folder]} documents in its folder",
+              file=sys.stderr)
 
 
 class Proxy(http.server.BaseHTTPRequestHandler):
