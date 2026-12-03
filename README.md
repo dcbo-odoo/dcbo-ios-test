@@ -17,8 +17,8 @@ screen (dcbo_walbers_customization); see the comment at its top for `?v=` and `?
 ## Odoo database (`ios-staging.yml`)
 
 Opens PDFs of a real Odoo database in Documents, through `proxy.py`: it logs in as the test user
-from the repository secrets `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_PASSWORD`, so Safari never has
-to, and adds `probe.js` to Odoo's pages (it reports what is on the screen once the PDF has loaded).
+from the repository secrets `ODOO_URL`, `ODOO_LOGIN`, `ODOO_PASSWORD` (through the login form, so
+no database name is needed), so Safari never has to, and adds `probe.js` to Odoo's pages (it reports what is on the screen once the PDF has loaded).
 The test documents are the ones listed in `staging-documents.txt` (document ids, one per line, `#`
 for comments; the proxy looks up their links at run time, so no links end up in this public
 repository). With an empty list they are picked automatically: a PDF up to 4 MB, one in the folder
@@ -29,8 +29,9 @@ for the key that belongs to `results-cert.pem`) and the document links are maske
 Decrypt with `./decrypt.sh` (key: `~/.config/dcbo-ios-test/key.pem`) into `results/staging/latest/`.
 
 Runs on a push that changes `proxy.py`, `probe.js`, `run.sh`, the certificate or the workflow, or by
-hand (Actions > iOS Safari on the Odoo staging database > Run workflow). After a staging rebuild,
-update `ODOO_URL` and `ODOO_DB`; the test user exists on that database only.
+hand (Actions > iOS Safari on the Odoo staging database > Run workflow). `ODOO_URL` is the custom
+address https://walberstest.odoo.com, which follows the staging build; the test user `ios-test`
+has to be created again when a rebuild resets the staging database.
 
 ## Files
 

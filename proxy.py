@@ -3,8 +3,9 @@
     python3 proxy.py serve <port> <log file>   serve http://localhost:<port> -> $ODOO_URL
     python3 proxy.py pick                      print test pages: "<label> /odoo/documents/<token>"
 
-Settings come from the environment (GitHub Actions secrets): ODOO_URL, ODOO_DB, ODOO_LOGIN,
-ODOO_PASSWORD. The proxy logs in once and sends that session with every request, so Safari never
+Settings come from the environment (GitHub Actions secrets): ODOO_URL, ODOO_LOGIN, ODOO_PASSWORD
+(the login form picks the database, so ODOO_URL can be a custom address that follows rebuilds).
+The proxy logs in once and sends that session with every request, so Safari never
 needs to log in; Safari never gets the session cookie itself. Odoo pages get probe.js added: it
 POSTs what it measured to /__log once the PDF preview has loaded (or after 120 s).
 """
@@ -12,10 +13,11 @@ import http.client
 import http.server
 import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 TARGET = os.environ["ODOO_URL"].rstrip("/")
 TARGET_HOST = urlsplit(TARGET).netloc
@@ -32,25 +34,45 @@ def connection():
     return http.client.HTTPSConnection(TARGET_HOST, timeout=120)
 
 
+def _cookie(resp):
+    for header, value in resp.getheaders():
+        if header.lower() == "set-cookie" and value.startswith("session_id="):
+            return value.split(";", 1)[0].split("=", 1)[1]
+    return None
+
+
 def login():
+    """Logs in through Odoo's login form, as a browser does: no database name needed (odoo.sh
+    serves one database per address), so a custom address keeps working after a rebuild."""
     with _lock:
         if _session["id"]:
             return _session["id"]
-        body = json.dumps({"jsonrpc": "2.0", "params": {
-            "db": os.environ["ODOO_DB"], "login": os.environ["ODOO_LOGIN"],
-            "password": os.environ["ODOO_PASSWORD"]}})
         conn = connection()
-        conn.request("POST", "/web/session/authenticate", body, {"Content-Type": "application/json"})
+        conn.request("GET", "/web/login")
         resp = conn.getresponse()
-        data = json.loads(resp.read())
-        if not (data.get("result") or {}).get("uid"):
-            sys.exit(f"Login failed: {(data.get('error') or {}).get('message', data)}")
-        for header, value in resp.getheaders():
-            if header.lower() == "set-cookie" and value.startswith("session_id="):
-                _session["id"] = value.split(";", 1)[0].split("=", 1)[1]
-        if not _session["id"]:
-            sys.exit("Login gave no session cookie")
-        return _session["id"]
+        page = resp.read().decode("utf-8", "replace")
+        session = _cookie(resp)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page)
+        if not session or not token:
+            sys.exit(f"Login page without session or CSRF token (HTTP {resp.status})")
+        form = urlencode({"csrf_token": token.group(1), "login": os.environ["ODOO_LOGIN"],
+                          "password": os.environ["ODOO_PASSWORD"], "redirect": "/odoo"})
+        conn = connection()
+        conn.request("POST", "/web/login", form, {
+            "Content-Type": "application/x-www-form-urlencoded", "Cookie": f"session_id={session}",
+            "Origin": TARGET, "Referer": f"{TARGET}/web/login"})
+        resp = conn.getresponse()
+        resp.read()
+        session = _cookie(resp) or session
+        conn = connection()
+        conn.request("POST", "/web/session/get_session_info", json.dumps({"jsonrpc": "2.0", "params": {}}),
+                     {"Content-Type": "application/json", "Cookie": f"session_id={session}"})
+        info = json.loads(conn.getresponse().read()).get("result") or {}
+        if not info.get("uid"):
+            sys.exit(f"Login failed for {os.environ['ODOO_LOGIN']} (HTTP {resp.status} on the login form)")
+        print(f"Logged in as {info.get('username')}", file=sys.stderr)
+        _session["id"] = session
+        return session
 
 
 def rpc(model, method, args, kwargs=None):
