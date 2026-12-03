@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 
 LOG = Path(sys.argv[2] if len(sys.argv) > 2 else "results/log.jsonl")
+READY = LOG.with_name("safari-ready")
+WARMUP_PAGE = (b'<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width">'
+               b'</head><body><h1>Safari is ready</h1><script>fetch("/__ready")</script></body></html>')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -19,6 +22,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+    def do_GET(self):
+        # run.sh opens /__warmup until Safari calls /__ready: then Safari is up and running
+        if self.path == "/__warmup":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(WARMUP_PAGE)))
+            self.end_headers()
+            self.wfile.write(WARMUP_PAGE)
+        elif self.path == "/__ready":
+            READY.touch()
+            self.send_response(204)
+            self.end_headers()
+        else:
+            super().do_GET()
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))

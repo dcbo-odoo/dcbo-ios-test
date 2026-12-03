@@ -43,6 +43,9 @@ for label, report in zip(labels, reports):
     if issues:
         problems.append(f"{label}: {status}")
 
+if not (out / "safari-ready").exists():
+    problems.append("Safari did not open the warm-up page")
+
 server_log = out / "server.log"
 if server_log.exists():
     text = server_log.read_text(errors="replace")

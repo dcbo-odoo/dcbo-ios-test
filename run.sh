@@ -14,7 +14,6 @@ PAGES=$2
 PORT=8000
 LOG="$OUT/log.jsonl"
 SERVER_CMD=${SERVER_CMD:-python3 server.py}
-WARMUP=${WARMUP:-/pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf}
 PAGE_TIMEOUT=${PAGE_TIMEOUT:-60}
 mkdir -p "$OUT"
 touch "$LOG"
@@ -58,10 +57,21 @@ xcrun simctl boot "$UDID"
 limited 600 xcrun simctl bootstatus "$UDID" -b > /dev/null || { echo "simulator did not boot"; exit 1; }
 limited 60 xcrun simctl ui "$UDID" appearance light || true
 
-# The first Safari start is slow: open a warm-up page and give Safari time. openurl often times
-# out on this first start although Safari opens the page (its message goes to openurl.err).
-limited 120 xcrun simctl openurl "$UDID" "http://localhost:$PORT$WARMUP" > /dev/null 2>> "$OUT/openurl.err" || true
-sleep 20
+# Right after booting, the simulator is still setting itself up and Safari may not open yet:
+# open the server's /__warmup page until Safari calls /__ready, then go on with the real pages.
+rm -f "$OUT/safari-ready"
+for attempt in 1 2 3 4 5 6; do
+  limited 120 xcrun simctl openurl "$UDID" "http://localhost:$PORT/__warmup" > /dev/null 2>> "$OUT/openurl.err"
+  for _ in $(seq 1 30); do
+    [ -f "$OUT/safari-ready" ] && break 2
+    sleep 1
+  done
+done
+if [ -f "$OUT/safari-ready" ]; then
+  echo "Safari ready (warm-up attempt $attempt)"
+else
+  echo "Safari did not open the warm-up page"
+fi
 limited 60 xcrun simctl io "$UDID" screenshot "$OUT/00-warmup.png" > /dev/null 2>&1
 
 i=1

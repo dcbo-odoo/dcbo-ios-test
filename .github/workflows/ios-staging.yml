@@ -38,7 +38,6 @@ jobs:
       - name: Screenshots in Safari on an iPhone simulator
         env:
           SERVER_CMD: python3 proxy.py serve
-          WARMUP: /web/static/lib/pdfjs/web/viewer.html
           PAGE_TIMEOUT: "150"
         run: |
           OUT="$RUNNER_TEMP/staging"

@@ -26,6 +26,9 @@ SKIP_REQUEST = {"host", "cookie", "accept-encoding", "connection", "origin", "re
 SKIP_RESPONSE = {"transfer-encoding", "connection", "content-length", "strict-transport-security",
                  "content-encoding", "keep-alive"}
 
+WARMUP_PAGE = (b'<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width">'
+               b'</head><body><h1>Safari is ready</h1><script>fetch("/__ready")</script></body></html>')
+
 _session = {"id": None}
 _lock = threading.Lock()
 
@@ -145,6 +148,19 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         pass
 
     def _local(self):
+        if self.path == "/__warmup":  # run.sh opens it until Safari calls /__ready
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(WARMUP_PAGE)))
+            self.end_headers()
+            self.wfile.write(WARMUP_PAGE)
+            return True
+        if self.path == "/__ready":
+            Path(self.log_file).with_name("safari-ready").touch()
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
         if self.path == "/__probe.js":
             body = (HERE / "probe.js").read_bytes()
             self.send_response(200)
