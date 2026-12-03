@@ -34,13 +34,23 @@ xcrun simctl io "$UDID" screenshot "$OUT/00-pdfjs-standalone.png"
 i=1
 for page in "$@"; do
   name=$(printf '%02d-%s' $i "$(echo "$page" | tr -c 'A-Za-z0-9.=-' '_')")
-  # Safari sometimes does not answer in time: retry
+  # A page that POSTs {"page": "<path + query>", ...} to /log counts as done once that line is in
+  # the log; other pages get a fixed 15 s. openurl sometimes reports a timeout although Safari
+  # opens the page: only open it again when the page did not report within 45 s.
+  marker="\"page\":\"$page\""
   for attempt in 1 2 3; do
-    xcrun simctl openurl "$UDID" "http://localhost:$PORT/$page" && break
-    echo "openurl failed for $page (attempt $attempt)"
-    sleep 10
+    xcrun simctl openurl "$UDID" "http://localhost:$PORT/$page" || echo "openurl reported an error for $page (attempt $attempt)"
+    if ! grep -qF '"/log"' "${page%%\?*}" 2>/dev/null; then
+      sleep 15
+      break
+    fi
+    for _ in $(seq 1 45); do
+      grep -qF "$marker" "$OUT/log.jsonl" 2>/dev/null && break 2
+      sleep 1
+    done
+    echo "no report from $page within 45 s (attempt $attempt)"
   done
-  sleep 15
+  sleep 1
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
   i=$((i + 1))
 done

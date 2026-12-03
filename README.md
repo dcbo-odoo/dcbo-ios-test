@@ -6,7 +6,9 @@ layout bugs that only show on iOS, without an iPhone or a Mac.
 - `pages.txt`: the pages to open, one per line (path + query, served from this repository)
 - `run.sh`: starts the server, boots the newest iPhone simulator, opens each page in Safari and
   takes a screenshot
-- `server.py`: static server; pages can `POST /log` a JSON line with what they measured
+- `server.py`: static server; pages can `POST /log` a JSON line with what they measured. A page
+  that posts `{"page": "<path + query as in pages.txt>", ...}` is screenshotted as soon as it has
+  reported (and opened again if it doesn't within 45 s); other pages get 15 s
 - Results: the workflow commits them to `results/latest/` (screenshots, `log.jsonl`, `run.log`)
 
 Every push to `main` (outside `results/`) runs the workflow; it can also be started by hand.

@@ -169,7 +169,7 @@ async function report() {
         hits[y] = describe(document.elementFromPoint(window.innerWidth / 2, y));
     }
     const data = {
-        variant, ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
+        page: location.pathname.slice(1) + location.search, variant, ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
         rects: { wrapper: rect("#wrapper"), fullscreen: rect("#fv-root"), header: rect(".o-FileViewer-header"),
                  iframe: rect("#pdf"), renderer: rect("#renderer"), navbar: rect(".o_main_navbar") },
         elementFromPoint: hits, pdf,
