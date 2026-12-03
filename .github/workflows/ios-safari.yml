@@ -22,21 +22,16 @@ jobs:
 
       - name: Screenshots in Safari on an iPhone simulator
         run: |
-          OUT=results/latest
-          rm -rf "$OUT"
+          OUT="$RUNNER_TEMP/latest"
           mkdir -p "$OUT"
           { sw_vers; xcodebuild -version; xcrun simctl list runtimes; } > "$OUT/host.txt" 2>&1
           ./run.sh "$OUT" pages.txt 2>&1 | tee "$OUT/run.log"
 
       - name: Check the results
-        run: python3 check.py results/latest pages.txt
+        run: python3 check.py "$RUNNER_TEMP/latest" pages.txt
 
       - name: Commit the results
         if: always()
         run: |
-          echo "${GITHUB_SHA}" > results/latest/commit.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results
-          git commit -m "Results for ${GITHUB_SHA::7} [skip ci]" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          echo "${GITHUB_SHA}" > "$RUNNER_TEMP/latest/commit.txt"
+          cp commit-results.sh "$RUNNER_TEMP/" && "$RUNNER_TEMP/commit-results.sh" "$RUNNER_TEMP/latest" results/latest "Results for ${GITHUB_SHA::7} [skip ci]"

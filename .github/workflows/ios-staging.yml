@@ -8,7 +8,7 @@ name: iOS Safari on the Odoo staging database
 on:
   push:
     branches: [main]
-    paths: ["proxy.py", "probe.js", "run.sh", "check.py", "results-cert.pem", "staging-documents.txt", ".github/workflows/ios-staging.yml"]
+    paths: ["proxy.py", "probe.js", "run.sh", "check.py", "commit-results.sh", "results-cert.pem", "staging-documents.txt", ".github/workflows/ios-staging.yml"]
   workflow_dispatch:
 
 permissions:
@@ -53,13 +53,9 @@ jobs:
       - name: Commit the encrypted results
         if: always()
         run: |
-          OUT="$RUNNER_TEMP/staging"
-          mkdir -p results/staging
-          tar czf - -C "$OUT" . | openssl cms -encrypt -binary -aes256 -outform DER \
-            -out results/staging/latest.cms results-cert.pem
-          echo "${GITHUB_SHA}" > results/staging/commit.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/staging
-          git commit -m "Staging results for ${GITHUB_SHA::7} [skip ci]" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          ENC="$RUNNER_TEMP/encrypted"
+          mkdir -p "$ENC"
+          tar czf - -C "$RUNNER_TEMP/staging" . | openssl cms -encrypt -binary -aes256 -outform DER \
+            -out "$ENC/latest.cms" results-cert.pem
+          echo "${GITHUB_SHA}" > "$ENC/commit.txt"
+          cp commit-results.sh "$RUNNER_TEMP/" && "$RUNNER_TEMP/commit-results.sh" "$ENC" results/staging "Staging results for ${GITHUB_SHA::7} [skip ci]"
