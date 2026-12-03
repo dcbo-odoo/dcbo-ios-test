@@ -1,0 +1,25 @@
+runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5 device=com.apple.CoreSimulator.SimDeviceType.iPhone-11
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/00-pdfjs-standalone.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/01-replica.html_v=core_.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/02-replica.html_v=0_.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/03-replica.html_v=1_.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/04-replica.html_v=2_.png
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=60):
+Simulator device failed to open http://localhost:8000/replica.html?v=3.
+Operation timed out
+Underlying error (domain=NSPOSIXErrorDomain, code=60):
+	The operation couldn’t be completed. Operation timed out
+	Operation timed out
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 6C7EAA01-3EC7-49EC-9A40-8156B5CA4816 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/dcbo-ios-test/dcbo-ios-test/results/latest/05-replica.html_v=3_.png
