@@ -3,7 +3,7 @@ name: iOS Safari screenshots
 on:
   push:
     branches: [main]
-    paths-ignore: ["results/**"]
+    paths-ignore: ["results/**", "proxy.py", "probe.js", "results-cert.pem", ".github/workflows/ios-staging.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
           rm -rf "$OUT"
           mkdir -p "$OUT"
           { sw_vers; xcodebuild -version; xcrun simctl list runtimes; } > "$OUT/host.txt" 2>&1
-          ./run.sh "$OUT" $(cat pages.txt) 2>&1 | tee "$OUT/run.log"
+          ./run.sh "$OUT" pages.txt 2>&1 | tee "$OUT/run.log"
 
       - name: Commit the results
         if: always()

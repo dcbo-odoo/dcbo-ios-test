@@ -1,14 +1,31 @@
 #!/bin/bash
-# Opens each test page in Safari on an iPhone simulator and takes a screenshot.
-# Usage: ./run.sh <output dir> <page>... (page = path + query, e.g. "replica.html?v=1")
+# Opens pages in Safari on an iPhone simulator and takes a screenshot of each.
+#
+#   ./run.sh <output dir> <pages file>
+#
+# Pages file: one "<label> <path>" per line (path + query on the server). The server is started
+# with $SERVER_CMD (default: the static server.py), with the port and the log file as arguments.
+# A page that POSTs a JSON line to the log (replica.html, Odoo pages through proxy.py) is
+# screenshotted once that line arrived; it is opened again when it did not report within
+# $PAGE_TIMEOUT s (default 60). openurl sometimes reports a timeout although Safari opened the page.
 set -uo pipefail
-OUT=$1; shift
-mkdir -p "$OUT"
+OUT=$1
+PAGES=$2
 PORT=8000
+LOG="$OUT/log.jsonl"
+SERVER_CMD=${SERVER_CMD:-python3 server.py}
+WARMUP=${WARMUP:-/pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf}
+PAGE_TIMEOUT=${PAGE_TIMEOUT:-60}
+mkdir -p "$OUT"
+touch "$LOG"
 
-python3 server.py $PORT "$OUT/log.jsonl" > "$OUT/server.log" 2>&1 &
+$SERVER_CMD $PORT "$LOG" > "$OUT/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
+for _ in $(seq 1 30); do
+  curl -s -o /dev/null "http://localhost:$PORT/" && break
+  sleep 1
+done
 
 # Newest iOS runtime and the newest plain iPhone it supports
 read -r RUNTIME DEVICE < <(xcrun simctl list -j runtimes | python3 -c '
@@ -27,33 +44,29 @@ xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl ui "$UDID" appearance light || true
 
 # First Safari start is slow: warm it up
-xcrun simctl openurl "$UDID" "http://localhost:$PORT/pdfjs/web/viewer.html?file=%2Fpdfjs%2Fweb%2Fcompressed.tracemonkey-pldi-09.pdf"
+xcrun simctl openurl "$UDID" "http://localhost:$PORT$WARMUP"
 sleep 30
-xcrun simctl io "$UDID" screenshot "$OUT/00-pdfjs-standalone.png"
+xcrun simctl io "$UDID" screenshot "$OUT/00-warmup.png" > /dev/null 2>&1
 
 i=1
-for page in "$@"; do
-  name=$(printf '%02d-%s' $i "$(echo "$page" | tr -c 'A-Za-z0-9.=-' '_')")
-  # A page that POSTs {"page": "<path + query>", ...} to /log counts as done once that line is in
-  # the log; other pages get a fixed 15 s. openurl sometimes reports a timeout although Safari
-  # opens the page: only open it again when the page did not report within 45 s.
-  marker="\"page\":\"$page\""
+while read -r label path; do
+  [ -z "$label" ] && continue
+  name=$(printf '%02d-%s' $i "$(echo "$label" | tr -c 'A-Za-z0-9.=-' '_')")
   for attempt in 1 2 3; do
-    xcrun simctl openurl "$UDID" "http://localhost:$PORT/$page" || echo "openurl reported an error for $page (attempt $attempt)"
-    if ! grep -qF '"/log"' "${page%%\?*}" 2>/dev/null; then
-      sleep 15
-      break
-    fi
-    for _ in $(seq 1 45); do
-      grep -qF "$marker" "$OUT/log.jsonl" 2>/dev/null && break 2
+    before=$(wc -l < "$LOG")
+    xcrun simctl openurl "$UDID" "http://localhost:$PORT$path" > /dev/null 2>&1 \
+      || echo "$label: openurl reported an error (attempt $attempt)"
+    for _ in $(seq 1 "$PAGE_TIMEOUT"); do
+      [ "$(wc -l < "$LOG")" -gt "$before" ] && break 2
       sleep 1
     done
-    echo "no report from $page within 45 s (attempt $attempt)"
+    echo "$label: no report within $PAGE_TIMEOUT s (attempt $attempt)"
   done
   sleep 1
-  xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
+  xcrun simctl io "$UDID" screenshot "$OUT/$name.png" > /dev/null 2>&1
+  echo "$label: $name.png"
   i=$((i + 1))
-done
+done < "$PAGES"
 sleep 2
 xcrun simctl shutdown "$UDID" || true
 xcrun simctl delete "$UDID" || true

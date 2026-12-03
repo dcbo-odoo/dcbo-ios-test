@@ -1,0 +1,160 @@
+"""Logged-in proxy to an Odoo database, for the iPhone simulator.
+
+    python3 proxy.py serve <port> <log file>   serve http://localhost:<port> -> $ODOO_URL
+    python3 proxy.py pick                      print test pages: "<label> /odoo/documents/<token>"
+
+Settings come from the environment (GitHub Actions secrets): ODOO_URL, ODOO_DB, ODOO_LOGIN,
+ODOO_PASSWORD. The proxy logs in once and sends that session with every request, so Safari never
+needs to log in; Safari never gets the session cookie itself. Odoo pages get probe.js added: it
+POSTs what it measured to /__log once the PDF preview has loaded (or after 60 s).
+"""
+import http.client
+import http.server
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+from urllib.parse import urlsplit
+
+TARGET = os.environ["ODOO_URL"].rstrip("/")
+TARGET_HOST = urlsplit(TARGET).netloc
+HERE = Path(__file__).parent
+SKIP_REQUEST = {"host", "cookie", "accept-encoding", "connection", "origin", "referer", "content-length"}
+SKIP_RESPONSE = {"transfer-encoding", "connection", "content-length", "strict-transport-security",
+                 "content-encoding", "keep-alive"}
+
+_session = {"id": None}
+_lock = threading.Lock()
+
+
+def connection():
+    return http.client.HTTPSConnection(TARGET_HOST, timeout=120)
+
+
+def login():
+    with _lock:
+        if _session["id"]:
+            return _session["id"]
+        body = json.dumps({"jsonrpc": "2.0", "params": {
+            "db": os.environ["ODOO_DB"], "login": os.environ["ODOO_LOGIN"],
+            "password": os.environ["ODOO_PASSWORD"]}})
+        conn = connection()
+        conn.request("POST", "/web/session/authenticate", body, {"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        data = json.loads(resp.read())
+        if not (data.get("result") or {}).get("uid"):
+            sys.exit(f"Login failed: {(data.get('error') or {}).get('message', data)}")
+        for header, value in resp.getheaders():
+            if header.lower() == "set-cookie" and value.startswith("session_id="):
+                _session["id"] = value.split(";", 1)[0].split("=", 1)[1]
+        if not _session["id"]:
+            sys.exit("Login gave no session cookie")
+        return _session["id"]
+
+
+def rpc(model, method, args, kwargs=None):
+    body = json.dumps({"jsonrpc": "2.0", "params": {
+        "model": model, "method": method, "args": args, "kwargs": kwargs or {}}})
+    conn = connection()
+    conn.request("POST", "/web/dataset/call_kw", body,
+                 {"Content-Type": "application/json", "Cookie": f"session_id={login()}"})
+    data = json.loads(conn.getresponse().read())
+    if "error" in data:
+        sys.exit(f"RPC error: {data['error'].get('message')}")
+    return data["result"]
+
+
+def pick():
+    """A PDF in the folder with the most documents (the list scrolls) and one in a small folder."""
+    docs = rpc("documents.document", "search_read",
+               [[["type", "=", "binary"], ["mimetype", "=", "application/pdf"], ["folder_id", "!=", False]]],
+               {"fields": ["folder_id", "access_token"], "limit": 2000})
+    by_folder = {}
+    for doc in docs:
+        by_folder.setdefault(doc["folder_id"][0], []).append(doc)
+    counts = {folder: rpc("documents.document", "search_count", [[["folder_id", "=", folder]]])
+              for folder in by_folder}
+    big = max(counts, key=counts.get)
+    small = min(counts, key=counts.get)
+    for label, folder in (("staging-large-folder", big), ("staging-small-folder", small)):
+        print(f"{label} /odoo/documents/{by_folder[folder][0]['access_token']}")
+        print(f"{label} documents in folder: {counts[folder]}", file=sys.stderr)
+
+
+class Proxy(http.server.BaseHTTPRequestHandler):
+    log_file = None
+    local = None
+
+    def log_message(self, fmt, *args):  # no URLs (document tokens) in the job log
+        pass
+
+    def _local(self):
+        if self.path == "/__probe.js":
+            body = (HERE / "probe.js").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return True
+        if self.path == "/__log" and self.command == "POST":
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            with open(self.log_file, "ab") as f:
+                f.write(body + b"\n")
+            self.send_response(204)
+            self.end_headers()
+            return True
+        if self.path.startswith("/websocket"):  # the bus falls back to polling
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        return False
+
+    def _forward(self):
+        if self._local():
+            return
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        body = self.rfile.read(length) if length else None
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in SKIP_REQUEST}
+        headers.update({"Host": TARGET_HOST, "Cookie": f"session_id={login()}", "Accept-Encoding": "identity"})
+        for name in ("Origin", "Referer"):
+            if self.headers.get(name):
+                headers[name] = self.headers[name].replace(self.local, TARGET)
+        conn = connection()
+        conn.request(self.command, self.path, body, headers)
+        resp = conn.getresponse()
+        data = resp.read()
+        ctype = resp.getheader("Content-Type", "")
+        if (resp.status == 200 and ctype.startswith("text/html") and b"</body>" in data
+                and not self.path.startswith("/web/static/")):
+            data = data.replace(b"</body>", b'<script src="/__probe.js"></script></body>', 1)
+        self.send_response(resp.status)
+        for name, value in resp.getheaders():
+            low = name.lower()
+            if low in SKIP_RESPONSE or (low == "set-cookie" and value.startswith("session_id=")):
+                continue
+            if low == "location":
+                value = value.replace(TARGET, self.local)
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    do_GET = do_POST = do_HEAD = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _forward
+
+
+def serve(port, log_file):
+    login()
+    Proxy.log_file = log_file
+    Proxy.local = f"http://localhost:{port}"
+    http.server.ThreadingHTTPServer(("127.0.0.1", port), Proxy).serve_forever()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "pick":
+        pick()
+    else:
+        serve(int(sys.argv[2]), sys.argv[3])

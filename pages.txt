@@ -1,4 +1,2 @@
-replica.html?v=0&n=2
-replica.html?v=0&n=40
-replica.html?v=1&n=2
-replica.html?v=1&n=40
+v1-n2 /replica.html?v=1&n=2
+v1-n40 /replica.html?v=1&n=40

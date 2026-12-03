@@ -1,22 +1,37 @@
 # dcbo-ios-test
 
 Screenshots of web pages in Safari on an iPhone simulator, on a GitHub macOS runner: for testing
-layout bugs that only show on iOS, without an iPhone or a Mac.
+layout bugs that only show on iOS, without an iPhone or a Mac. Results are committed back to the
+repository by the workflow (`git pull` to get them).
 
-- `pages.txt`: the pages to open, one per line (path + query, served from this repository)
-- `run.sh`: starts the server, boots the newest iPhone simulator, opens each page in Safari and
-  takes a screenshot
-- `server.py`: static server; pages can `POST /log` a JSON line with what they measured. A page
-  that posts `{"page": "<path + query as in pages.txt>", ...}` is screenshotted as soon as it has
-  reported (and opened again if it doesn't within 45 s); other pages get 15 s
-- Results: the workflow commits them to `results/latest/` (screenshots, `log.jsonl`, `run.log`)
+## Static pages (`ios-safari.yml`)
 
-Every push to `main` (outside `results/`) runs the workflow; it can also be started by hand.
+- `pages.txt`: one `<label> <path>` per line, served from this repository by `server.py`
+- Results in `results/latest/`: a screenshot per page, `log.jsonl` (what the pages measured), `run.log`
+- Runs on every push to `main` (outside `results/` and the staging files), or by hand
 
-## replica.html
-
-Replica of the Odoo 18 Documents view on a phone with the PDF preview in full screen
-(dcbo_walbers_customization), to test fixes for the preview being cut off on iOS. See the comment at
-the top of the file for the variants (`?v=`).
-
+`replica.html` is a replica of the Odoo 18 Documents view on a phone with the PDF preview in full
+screen (dcbo_walbers_customization); see the comment at its top for `?v=` and `?n=`.
 `pdfjs/` is the pdf.js 4.8.69 build shipped with Odoo 18 (Apache 2.0, see `pdfjs/LICENSE`).
+
+## Odoo database (`ios-staging.yml`)
+
+Opens PDFs of a real Odoo database in Documents, through `proxy.py`: it logs in as the test user
+from the repository secrets `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_PASSWORD`, so Safari never has
+to, and adds `probe.js` to Odoo's pages (it reports what is on the screen once the PDF has loaded).
+The test documents are picked automatically: a PDF in the folder with the most documents and one
+in a small folder.
+
+The screenshots show customer data, so the results are **encrypted** (`results/staging/latest.cms`,
+for the key that belongs to `results-cert.pem`) and the document links are masked in the job log.
+Decrypt with `./decrypt.sh` (key: `~/.config/dcbo-ios-test/key.pem`) into `results/staging/latest/`.
+
+Runs on a push that changes `proxy.py`, `probe.js`, `run.sh`, the certificate or the workflow, or by
+hand (Actions > iOS Safari on the Odoo staging database > Run workflow). After a staging rebuild,
+update `ODOO_URL` and `ODOO_DB`; the test user exists on that database only.
+
+## Files
+
+- `run.sh <output dir> <pages file>`: boots the newest iPhone simulator, opens each page in Safari,
+  waits for its report (or `$PAGE_TIMEOUT` s) and takes a screenshot
+- `server.py`: static server with `POST /log`; `proxy.py`: logged-in proxy to Odoo with `POST /__log`
