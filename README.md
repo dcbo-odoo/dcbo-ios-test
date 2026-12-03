@@ -19,8 +19,10 @@ screen (dcbo_walbers_customization); see the comment at its top for `?v=` and `?
 Opens PDFs of a real Odoo database in Documents, through `proxy.py`: it logs in as the test user
 from the repository secrets `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_PASSWORD`, so Safari never has
 to, and adds `probe.js` to Odoo's pages (it reports what is on the screen once the PDF has loaded).
-The test documents are picked automatically: a PDF in the folder with the most documents and one
-in a small folder.
+The test documents are the ones listed in `staging-documents.txt` (document ids, one per line, `#`
+for comments; the proxy looks up their links at run time, so no links end up in this public
+repository). With an empty list they are picked automatically: a PDF up to 4 MB, one in the folder
+with the most documents and one in a small folder.
 
 The screenshots show customer data, so the results are **encrypted** (`results/staging/latest.cms`,
 for the key that belongs to `results-cert.pem`) and the document links are masked in the job log.

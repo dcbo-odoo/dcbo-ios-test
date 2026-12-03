@@ -1,0 +1,4 @@
+# Documents to open on the staging database: document ids (Documents > document > id), one per line.
+# Leave empty to let proxy.py pick test documents automatically.
+274  # folder Opmeting (2 documents)
+267  # folder Opmeting (2 documents)

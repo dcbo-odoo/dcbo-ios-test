@@ -8,7 +8,7 @@ name: iOS Safari on the Odoo staging database
 on:
   push:
     branches: [main]
-    paths: ["proxy.py", "probe.js", "run.sh", "results-cert.pem", ".github/workflows/ios-staging.yml"]
+    paths: ["proxy.py", "probe.js", "run.sh", "results-cert.pem", "staging-documents.txt", ".github/workflows/ios-staging.yml"]
   workflow_dispatch:
 
 permissions:

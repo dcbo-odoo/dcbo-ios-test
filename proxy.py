@@ -65,7 +65,26 @@ def rpc(model, method, args, kwargs=None):
     return data["result"]
 
 
+def pick_listed(ids):
+    """The documents listed in staging-documents.txt (ids only: the tokens are looked up here)."""
+    for doc in rpc("documents.document", "read", [ids, ["id", "access_token", "file_size", "folder_id", "mimetype"]]):
+        count = rpc("documents.document", "search_count", [[["folder_id", "=", doc["folder_id"][0]]]]) if doc["folder_id"] else 0
+        print(f"document-{doc['id']} /odoo/documents/{doc['access_token']}")
+        print(f"document-{doc['id']}: {doc['mimetype']}, {doc['file_size']} bytes, {count} documents in its folder",
+              file=sys.stderr)
+
+
 def pick():
+    """The documents in staging-documents.txt if it lists any, otherwise picked automatically."""
+    listed = HERE / "staging-documents.txt"
+    ids = [int(line.split("#")[0]) for line in listed.read_text().splitlines()
+           if line.split("#")[0].strip()] if listed.exists() else []
+    if ids:
+        return pick_listed(ids)
+    pick_auto()
+
+
+def pick_auto():
     """A PDF in the folder with the most documents (the list scrolls) and one in a small folder.
 
     Only PDFs with content of at most 2 MB: some documents have an empty file, and a big one would
