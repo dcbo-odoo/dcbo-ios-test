@@ -29,7 +29,7 @@ limited() {
   local watcher=$!
   { wait "$pid"; } 2>/dev/null  # no "Killed" notice in the log
   local rc=$?
-  kill "$watcher" 2>/dev/null
+  { kill "$watcher"; wait "$watcher"; } 2>/dev/null  # no "Terminated" notice in the log
   [ $rc -eq 137 ] && return 124
   return $rc
 }
