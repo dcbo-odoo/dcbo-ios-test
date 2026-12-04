@@ -39,7 +39,8 @@ for label, report in zip(labels, reports):
         issues.append(f"preview header not at the top: {header}")
     status = "; ".join(issues) or "OK"
     print(f"{label}: {status} — {pdf.get('pages')} page(s) in {report.get('seconds')} s, "
-          f"{report.get('documentsInList')} documents in the list (scrolls: {report.get('listScrolls')})")
+          f"{report.get('documentsInList')} documents in the list (scrolls: {report.get('listScrolls')}), "
+          f"preview in: {report.get('previewIn')} (body = 18.0.0.7.3)")
     if issues:
         problems.append(f"{label}: {status}")
 

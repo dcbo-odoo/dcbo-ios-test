@@ -69,6 +69,9 @@
             ua: navigator.userAgent, viewport: [window.innerWidth, window.innerHeight],
             bodyClasses: document.body.className,
             fullscreenClass: Boolean(document.querySelector(".o_wc_fullscreen")),
+            // 18.0.0.7.3 moves the full-screen preview to <body>; up to 7.2 it stays inside the list
+            previewIn: (() => { const el = document.querySelector(".o_wc_fullscreen");
+                return el ? (el.parentElement === document.body ? "body" : "list") : null; })(),
             documentsInList: document.querySelectorAll(".o_documents_view .o_kanban_record, .o_documents_view .o_data_row").length,
             listScrolls: renderer ? renderer.scrollHeight > renderer.clientHeight : null,
             rects: { fullscreen: rect(".o_wc_fullscreen"), header: rect(".o-FileViewer-header"),
