@@ -1,3 +1,6 @@
 runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5 device=com.apple.CoreSimulator.SimDeviceType.iPhone-17
-v1-n2: 01-v1-n2_.png
+Safari ready (warm-up attempt 1)
+v0-n40: 01-v0-n40_.png
 v1-n40: 02-v1-n40_.png
+v4-n40: 03-v4-n40_.png
+v4-n2: 04-v4-n2_.png
