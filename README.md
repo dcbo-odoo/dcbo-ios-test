@@ -41,3 +41,9 @@ has to be created again when a rebuild resets the staging database.
 - `check.py`: fails the job when a page did not report, a PDF did not load or had pdf.js errors, the
   preview header is not at the top, the edit buttons are hidden, or the server logged an exception
   (the results are committed anyway)
+
+## Cancelled runs
+
+A run that ends as "cancelled" with the annotation *"The job was not acquired by Runner of type
+hosted even after multiple attempts"* never started: GitHub had no free macOS arm64 runner. Push
+again or use Re-run jobs.
