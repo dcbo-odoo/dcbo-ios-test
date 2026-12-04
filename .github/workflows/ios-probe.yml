@@ -2,6 +2,7 @@ name: Which iOS versions can the macOS runner simulate
 
 # Lists the installed Xcode versions and iOS simulator runtimes, and tries to download the newest
 # iOS simulator runtime with the newest Xcode. Results in results/probe/ (no screenshots).
+# Run it again when it was cancelled because GitHub had no free macOS runner ("job was not acquired").
 
 on:
   push:
